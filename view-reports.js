@@ -205,11 +205,9 @@ const ReportsView = (() => {
   /* ---------------- بارکردنی داتا ---------------- */
 
   async function load({ silent = false } = {}) {
-    const refBtn = $('#rep-refresh', container);
     if (!silent) {
       state.loading = true;
       $('#rep-totals', container)?.classList.add('loading');
-      if (refBtn) UI.btnLoading(refBtn, true, ' ');
     }
     try {
       const params = { select: '*', order: 'record_date.desc,id.desc' };
@@ -226,7 +224,6 @@ const ReportsView = (() => {
       UI.toast('هەڵە لە هێنانی ڕاپۆرت: ' + err.message, 'error', 4200);
     } finally {
       state.loading = false;
-      if (refBtn) UI.btnLoading(refBtn, false);
     }
   }
 
@@ -249,7 +246,6 @@ const ReportsView = (() => {
     const canDelFilter = Perms.canView(u0, 'rep_filter_delegate');
     const canVehFilter = Perms.canView(u0, 'rep_filter_vehicle');
     const canSearch = Perms.canView(u0, 'rep_search');
-    const canReset = Perms.canView(u0, 'rep_reset_filters');
     const canViewMode = Perms.canView(u0, 'rep_view_mode');
     const canTotals = Perms.canView(u0, 'rep_totals');
     const canPrint = Perms.canAct(u0, 'rep_print');
@@ -257,18 +253,12 @@ const ReportsView = (() => {
     const desktopLayout = Perms.canView(u0, 'rep_desktop_layout');
     el.classList.toggle('rep-desktop', desktopLayout);
     if (!state.initializedDates) {
-      if (seesAll) {
-        // بینینی هەموو تۆمارەکان — تەنها بەرواری ئەمڕۆ بە خۆکاری
-        state.from = UI.todayStr();
-        state.to = UI.todayStr();
-      } else {
-        // ئەوانیتر — لە یەکی ئەم مانگە تا ئەمڕۆ بە خۆکاری
-        state.from = UI.monthStartStr();
-        state.to = UI.todayStr();
-      }
+      // کاتێک سیستەم دەبێتەوە تەنها داتای ئەمڕۆ پشان دەدات
+      state.from = UI.todayStr();
+      state.to = UI.todayStr();
       state.initializedDates = true;
     }
-    if (!state.from) state.from = seesAll ? UI.todayStr() : UI.monthStartStr();
+    if (!state.from) state.from = UI.todayStr();
     if (!state.to) state.to = UI.todayStr();
 
     el.innerHTML = `
@@ -279,10 +269,13 @@ const ReportsView = (() => {
             <div class="field compact-field"><label>لە بەروار</label><input type="date" id="rep-from" value="${state.from}"></div>
             <div class="field compact-field"><label>بۆ بەروار</label><input type="date" id="rep-to" value="${state.to}"></div>
           </div>
+          <div class="rep-date-presets">
+            <button type="button" class="field-toggle-btn rep-date-preset-btn" id="rep-preset-month" title="لە یەکی مانگ بۆ کۆتایی مانگ">ئەم مانگە</button>
+            <button type="button" class="field-toggle-btn rep-date-preset-btn" id="rep-preset-yesterday" title="تەنها داتای دوێنێ">دوێنێ</button>
+            <button type="button" class="field-toggle-btn rep-date-preset-btn" id="rep-preset-today" title="تەنها داتای ئەمڕۆ">ئەمڕۆ</button>
+          </div>
           ${canExcel ? `<button class="btn btn-ghost btn-sm" id="rep-excel-btn" type="button" title="هەناردەکردنی بەکارهێنەران بۆ ئێکسڵ">📊 بەئێکسڵکردن</button>` : ''}
           ${canPrint ? `<button class="btn btn-ghost btn-sm" id="rep-print" title="پرێنتکردنی داتای فلتەرکراو">🖨️ پرێنتکردن</button>` : ''}
-          <button class="field-toggle-btn rep-view-btn" id="rep-refresh" title="نوێکردنەوە" type="button">⚡</button>
-          ${canReset ? `<button type="button" class="field-toggle-btn rep-view-btn" id="rep-reset-filters" title="پاککردنەوەی هەموو فلتەرەکان و گەڕانەوە بۆ ئەمڕۆ" style="height: 38px;">✖</button>` : ''}
           ${(canSecondOnly || canOutZone || canArrival) ? `
           <div class="rep-row1-chips">
             ${canSecondOnly ? `<button class="field-toggle-btn rep-view-btn ${(state.firstOnly || state.secondOnly) ? 'active' : ''}" id="rep-second-only" type="button" title="${cargoModeTitle()}">${cargoModeLabel()}</button>` : ''}
@@ -397,10 +390,20 @@ const ReportsView = (() => {
       renderResults();
     });
 
-    $('#rep-from', el).addEventListener('change', e => { state.from = e.target.value; clearMonthSel(el); load(); });
-    $('#rep-to', el).addEventListener('change', e => { state.to = e.target.value; clearMonthSel(el); load(); });
+    const syncDatePresetBtns = () => {
+      const today = UI.todayStr();
+      const yest = UI.daysAgoStr(1);
+      const mStart = UI.monthStartStr();
+      const mEnd = UI.monthEndStr();
+      $('#rep-preset-month', el)?.classList.toggle('active', state.from === mStart && state.to === mEnd);
+      $('#rep-preset-yesterday', el)?.classList.toggle('active', state.from === yest && state.to === yest);
+      $('#rep-preset-today', el)?.classList.toggle('active', state.from === today && state.to === today);
+    };
+    syncDatePresetBtns();
+
+    $('#rep-from', el).addEventListener('change', e => { state.from = e.target.value; clearMonthSel(el); syncDatePresetBtns(); load(); });
+    $('#rep-to', el).addEventListener('change', e => { state.to = e.target.value; clearMonthSel(el); syncDatePresetBtns(); load(); });
     $('#rep-search', el)?.addEventListener('input', e => { state.search = e.target.value; renderResults(); });
-    $('#rep-refresh', el).addEventListener('click', () => load());
     $('#rep-excel-btn', el)?.addEventListener('click', () => {
       if (typeof AdminView !== 'undefined' && AdminView.openExcelExportModal) {
         AdminView.openExcelExportModal({ from: state.from, to: state.to, records: state.records });
@@ -408,29 +411,28 @@ const ReportsView = (() => {
     });
     $('#rep-print', el)?.addEventListener('click', () => printReportRecords());
 
-    $('#rep-reset-filters', el)?.addEventListener('click', () => {
-      state.monthFilter = '';
-      state.dayFilter = '';
-      state.driverFilter = '';
-      state.distributorFilter = '';
-      state.delegateFilter = '';
-      state.vehicleFilter = '';
-      state.search = '';
-      state.from = UI.todayStr();
-      state.to = UI.todayStr();
-      
-      const setVal = (id, val) => { const node = $('#' + id, el); if (node) node.value = val; };
-      setVal('rep-month-filter', '');
-      setVal('rep-day-filter', '');
-      setVal('rep-driver-select', '');
-      setVal('rep-dist-filter', '');
-      setVal('rep-del-filter', '');
-      setVal('rep-veh-filter', '');
-      setVal('rep-search', '');
-      setVal('rep-from', state.from);
-      setVal('rep-to', state.to);
-      
+    const applyDatePreset = (fromStr, toStr, monthVal = '') => {
+      state.from = fromStr;
+      state.to = toStr;
+      state.monthFilter = monthVal;
+      const nFrom = $('#rep-from', el); if (nFrom) nFrom.value = state.from;
+      const nTo = $('#rep-to', el); if (nTo) nTo.value = state.to;
+      const nMonth = $('#rep-month-filter', el); if (nMonth) nMonth.value = monthVal;
+      syncDatePresetBtns();
       load();
+    };
+
+    $('#rep-preset-month', el)?.addEventListener('click', () => {
+      const curMonth = String(Number(UI.todayStr().slice(5, 7)));
+      applyDatePreset(UI.monthStartStr(), UI.monthEndStr(), curMonth);
+    });
+    $('#rep-preset-yesterday', el)?.addEventListener('click', () => {
+      const yest = UI.daysAgoStr(1);
+      applyDatePreset(yest, yest);
+    });
+    $('#rep-preset-today', el)?.addEventListener('click', () => {
+      const today = UI.todayStr();
+      applyDatePreset(today, today);
     });
 
     // مانگ — مەودای بەروار دەگۆڕێت بۆ مانگەکە (ساڵی ئێستا)
@@ -443,6 +445,7 @@ const ReportsView = (() => {
       state.to = r.to;
       $('#rep-from', el).value = state.from;
       $('#rep-to', el).value = state.to;
+      syncDatePresetBtns();
       load();
     });
     $('#rep-day-filter', el)?.addEventListener('change', e => {
@@ -461,6 +464,7 @@ const ReportsView = (() => {
           state.monthFilter = String(m);
           const nMonth = $('#rep-month-filter', el); if (nMonth) nMonth.value = String(m);
         }
+        syncDatePresetBtns();
         load();
       } else {
         renderResults();

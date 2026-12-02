@@ -1205,7 +1205,7 @@ const UI = (() => {
     }
 
     return openModal({
-      title: `وردەکاریی تۆمار — ${rec.zone || 'گەشت'}`,
+      title: 'وردەکاریی تۆمار',
       size: 'wide',
       body,
       actions

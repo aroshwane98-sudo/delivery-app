@@ -1402,6 +1402,18 @@ html.hide-icons .toast-ico .lic { display: inline-block !important; }
   }
 }
 
+/* فۆڕمی ڕاپۆرت — فول سکرین لەسەر دیسکتۆپ بەبێ بۆشایی چەپ و ڕاست */
+@media (min-width: 768px) {
+  .page.page-reports,
+  body.role-supervisor .page.page-reports,
+  body.desktop-wide .page.page-reports {
+    max-width: 100%;
+    width: 100%;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
 /* =========================================================
  *  مۆدالی بەئێکسڵکردن (Excel Export Modal)
  * ========================================================= */
@@ -1528,11 +1540,47 @@ html.hide-icons .toast-ico .lic { display: inline-block !important; }
 .excel-options-box {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 10px 14px;
+  padding: 12px 14px;
+}
+
+.excel-options-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+  margin-bottom: 2px;
+}
+
+.excel-options-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.excel-options-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.excel-options-actions .btn {
+  padding: 3px 9px;
+  font-size: 0.75rem;
+  height: auto;
+  min-height: unset;
+}
+
+.excel-options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 8px 12px;
 }
 
 .excel-option-row {
@@ -1540,13 +1588,14 @@ html.hide-icons .toast-ico .lic { display: inline-block !important; }
   align-items: center;
   gap: 9px;
   cursor: pointer;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 500;
+  user-select: none;
 }
 
 .excel-option-row input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   accent-color: var(--accent);
   cursor: pointer;
 }
@@ -2548,6 +2597,12 @@ html.hide-icons .toast-ico .lic { display: inline-block !important; }
   min-width: 240px;
   margin-bottom: 0;
 }
+.rep-date-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
 .rep-row1-chips {
   display: flex;
   flex-wrap: wrap;
@@ -2915,14 +2970,13 @@ html.hide-icons .toast-ico .lic { display: inline-block !important; }
 @media (max-width: 560px) {
   .rep-row1 .date-range-compact { order: 1; flex: 1 1 100%; }
   #rep-view-mode { order: 2; }
-  #rep-refresh { order: 3; }
-  #rep-reset-filters { order: 3; }
+  .rep-date-presets { order: 3; }
   .rep-row1-chips { order: 4; }
 }
 
 @media (max-width: 560px) {
-  #rep-refresh .btn-text, .rep-row1-chips .btn-text { display: none !important; }
-  #rep-refresh, .rep-row1-chips .chip-btn { padding: 7px 11px; font-size: 1.1rem; line-height: 1; border-radius: 9px; min-width: auto; }
+  .rep-row1-chips .btn-text { display: none !important; }
+  .rep-row1-chips .chip-btn { padding: 7px 11px; font-size: 1.1rem; line-height: 1; border-radius: 9px; min-width: auto; }
 }
 
 /* ڕاپۆرت — شێوازی دیسکتۆپ لە مووبایلدا (ئۆپشنی دەسەڵات rep_desktop_layout) */

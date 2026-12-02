@@ -155,7 +155,10 @@ const App = (() => {
     syncTabBack(id);
 
     const page = $('#page');
-    page.className = 'page' + (id === 'admin' ? ' page-admin' : '') + ((id === 'settings' || id === 'contacts' || id === 'target' || id === 'markets') ? ' page-wide' : '');
+    page.className = 'page'
+      + (id === 'admin' ? ' page-admin' : '')
+      + (id === 'reports' ? ' page-reports' : '')
+      + ((id === 'settings' || id === 'contacts' || id === 'target' || id === 'markets') ? ' page-wide' : '');
     page.innerHTML = '';
     tab.render(page);
 

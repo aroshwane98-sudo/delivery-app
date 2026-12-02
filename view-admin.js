@@ -1246,10 +1246,43 @@ const AdminView = (() => {
     let userSearch = '';
 
     let includeSummary = true;
+    let includeUserSheets = true;
+    let includeDayTrips = true;
+    let includePerDay = true;
+    let includeTripsCount = true;
+    let includeWeight = true;
+    let includePieces = true;
+    let includeReceipts = true;
+    let includeMoney = true;
     let includeSecond = true;
     let includeAlone = true;
+    let includeWorkTime = true;
     let enableDelay = false;
     let delayHour = '16:00';
+
+    // حیسابکردنی ڕۆژە کارییە فەرمییەکان لە مەودایەکدا (شەممە تا پێنجشەممە، هەینی پشوو)
+    function getWorkingDaysInRange(fromStr, toStr) {
+      if (!fromStr || !toStr) return [];
+      const list = [];
+      const [y1, m1, d1] = fromStr.split('-').map(Number);
+      const [y2, m2, d2] = toStr.split('-').map(Number);
+      if (!y1 || !m1 || !d1 || !y2 || !m2 || !d2) return [];
+      let cur = new Date(Date.UTC(y1, m1 - 1, d1));
+      const end = new Date(Date.UTC(y2, m2 - 1, d2));
+      if (cur > end) return [];
+      while (cur <= end) {
+        const y = cur.getUTCFullYear();
+        const m = String(cur.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(cur.getUTCDate()).padStart(2, '0');
+        const dateStr = `${y}-${m}-${d}`;
+        // 0 = Sun, 1 = Mon, 2 = Tue, 3 = Wed, 4 = Thu, 5 = Fri, 6 = Sat
+        if (cur.getUTCDay() !== 5) { // هەینی پشووە و دەوام نییە
+          list.push(dateStr);
+        }
+        cur.setUTCDate(cur.getUTCDate() + 1);
+      }
+      return list;
+    }
 
     // کۆمەڵەی یوسەرە هەڵبژێردراوەکان — لە سەرەتادا هەموویان هەڵبژێردراون
     const selectedUsers = new Set(allUsers.map(u => u.username));
@@ -1330,23 +1363,68 @@ const AdminView = (() => {
         </div>
 
         <div class="excel-options-box">
-          <label class="excel-option-row">
-            <input type="checkbox" id="ex-include-summary" ${includeSummary ? 'checked' : ''}>
-            <span>پوختەی گشتی </span>
-          </label>
-          <label class="excel-option-row">
-            <input type="checkbox" id="ex-include-second" ${includeSecond ? 'checked' : ''}>
-            <span>باری دووەم </span>
-          </label>
-          <label class="excel-option-row">
-            <input type="checkbox" id="ex-include-alone" ${includeAlone ? 'checked' : ''}>
-            <span>بەتەنها دەرچوون </span>
-          </label>
-          <label class="excel-option-row">
-            <input type="checkbox" id="ex-enable-delay" ${enableDelay ? 'checked' : ''}>
-            <span>کاتی تاخیربوون </span>
-          </label>
-          <div id="ex-delay-time-wrap" style="display:${enableDelay ? 'flex' : 'none'};align-items:center;gap:10px;padding-right:27px;margin-top:2px;flex-wrap:wrap">
+          <div class="excel-options-header">
+            <span class="excel-options-title">${UI.icon('sliders', 14)} تایبەتمەندی و ستوونەکان</span>
+            <div class="excel-options-actions">
+              <button type="button" class="btn btn-ghost" id="ex-opts-all" title="دیاریکردنی هەموو ئۆپشنەکان">هەمووی</button>
+              <button type="button" class="btn btn-ghost" id="ex-opts-reset" title="گەڕاندنەوە بۆ بنەڕەتی">بنەڕەتی</button>
+            </div>
+          </div>
+          <div class="excel-options-grid">
+            <label class="excel-option-row">
+              <input type="checkbox" id="ex-include-summary" ${includeSummary ? 'checked' : ''}>
+              <span>پوختەی گشتی</span>
+            </label>
+            <label class="excel-option-row">
+              <input type="checkbox" id="ex-include-usersheets" ${includeUserSheets ? 'checked' : ''}>
+              <span>شیتی بەکارهێنەران</span>
+            </label>
+            <label class="excel-option-row" title="ژماردنی ئەو ڕۆژانەی دەرچوون هەبووە لەگەڵ دیاریکردنی ئیجازە">
+              <input type="checkbox" id="ex-include-daytrips" ${includeDayTrips ? 'checked' : ''}>
+              <span style="font-weight:600;color:var(--accent)">دەرچوونی ڕۆژ</span>
+            </label>
+            <label class="excel-option-row" title="دابەشکردنی کێش، پارچە، وەسڵ، و پارە بەسەر دەرچوونی ڕۆژ">
+              <input type="checkbox" id="ex-include-perday" ${includePerDay ? 'checked' : ''}>
+              <span style="font-weight:600;color:var(--accent)">بۆ هەر ڕۆژێک</span>
+            </label>
+            <label class="excel-option-row">
+              <input type="checkbox" id="ex-include-trips" ${includeTripsCount ? 'checked' : ''}>
+              <span>ژمارەی گەشت</span>
+            </label>
+            <label class="excel-option-row">
+              <input type="checkbox" id="ex-include-weight" ${includeWeight ? 'checked' : ''}>
+              <span>کێشی بار</span>
+            </label>
+            <label class="excel-option-row">
+              <input type="checkbox" id="ex-include-pieces" ${includePieces ? 'checked' : ''}>
+              <span>ژمارەی پارچە</span>
+            </label>
+            <label class="excel-option-row">
+              <input type="checkbox" id="ex-include-receipts" ${includeReceipts ? 'checked' : ''}>
+              <span>ژمارەی وەسڵ</span>
+            </label>
+            <label class="excel-option-row">
+              <input type="checkbox" id="ex-include-money" ${includeMoney ? 'checked' : ''}>
+              <span>پارەی هێنراوە</span>
+            </label>
+            <label class="excel-option-row">
+              <input type="checkbox" id="ex-include-second" ${includeSecond ? 'checked' : ''}>
+              <span>باری دووەم</span>
+            </label>
+            <label class="excel-option-row">
+              <input type="checkbox" id="ex-include-alone" ${includeAlone ? 'checked' : ''}>
+              <span>بەتەنها دەرچوون</span>
+            </label>
+            <label class="excel-option-row">
+              <input type="checkbox" id="ex-include-worktime" ${includeWorkTime ? 'checked' : ''}>
+              <span>کاتی کارکردن</span>
+            </label>
+            <label class="excel-option-row">
+              <input type="checkbox" id="ex-enable-delay" ${enableDelay ? 'checked' : ''}>
+              <span>کاتی تاخیربوون</span>
+            </label>
+          </div>
+          <div id="ex-delay-time-wrap" style="display:${enableDelay ? 'flex' : 'none'};align-items:center;gap:10px;padding-right:4px;margin-top:2px;flex-wrap:wrap">
             <label for="ex-delay-hour" style="font-size:0.84rem;color:var(--text);font-weight:600">سەعاتی دیاریکراو (٢٤ سەعات):</label>
             <select id="ex-delay-hour" class="input input-sm" style="width:110px;font-weight:700;direction:ltr">
               ${Array.from({ length: 24 }, (_, h) => {
@@ -1421,9 +1499,52 @@ const AdminView = (() => {
         renderModalContent();
       });
 
+      $('#ex-opts-all', body)?.addEventListener('click', () => {
+        includeSummary = true;
+        includeUserSheets = true;
+        includeDayTrips = true;
+        includePerDay = true;
+        includeTripsCount = true;
+        includeWeight = true;
+        includePieces = true;
+        includeReceipts = true;
+        includeMoney = true;
+        includeSecond = true;
+        includeAlone = true;
+        includeWorkTime = true;
+        enableDelay = true;
+        renderModalContent();
+      });
+
+      $('#ex-opts-reset', body)?.addEventListener('click', () => {
+        includeSummary = true;
+        includeUserSheets = true;
+        includeDayTrips = true;
+        includePerDay = true;
+        includeTripsCount = true;
+        includeWeight = true;
+        includePieces = true;
+        includeReceipts = true;
+        includeMoney = true;
+        includeSecond = true;
+        includeAlone = true;
+        includeWorkTime = true;
+        enableDelay = false;
+        renderModalContent();
+      });
+
       $('#ex-include-summary', body)?.addEventListener('change', e => { includeSummary = e.target.checked; });
+      $('#ex-include-usersheets', body)?.addEventListener('change', e => { includeUserSheets = e.target.checked; });
+      $('#ex-include-daytrips', body)?.addEventListener('change', e => { includeDayTrips = e.target.checked; });
+      $('#ex-include-perday', body)?.addEventListener('change', e => { includePerDay = e.target.checked; });
+      $('#ex-include-trips', body)?.addEventListener('change', e => { includeTripsCount = e.target.checked; });
+      $('#ex-include-weight', body)?.addEventListener('change', e => { includeWeight = e.target.checked; });
+      $('#ex-include-pieces', body)?.addEventListener('change', e => { includePieces = e.target.checked; });
+      $('#ex-include-receipts', body)?.addEventListener('change', e => { includeReceipts = e.target.checked; });
+      $('#ex-include-money', body)?.addEventListener('change', e => { includeMoney = e.target.checked; });
       $('#ex-include-second', body)?.addEventListener('change', e => { includeSecond = e.target.checked; });
       $('#ex-include-alone', body)?.addEventListener('change', e => { includeAlone = e.target.checked; });
+      $('#ex-include-worktime', body)?.addEventListener('change', e => { includeWorkTime = e.target.checked; });
       $('#ex-enable-delay', body)?.addEventListener('change', e => {
         enableDelay = e.target.checked;
         const w = $('#ex-delay-time-wrap', body);
@@ -1460,6 +1581,10 @@ const AdminView = (() => {
               UI.toast('تکایە بەلایەنی کەم یەک بەکارهێنەر هەڵبژێرە!', 'warning');
               return;
             }
+            if (!includeSummary && !includeUserSheets) {
+              UI.toast('تکایە بەلایەنی کەم یەک شیت (پوختەی گشتی یان شیتی بەکارهێنەران) دیاری بکە!', 'warning');
+              return;
+            }
 
             const subBtn = backdrop.querySelector('.modal-foot .btn-primary');
             UI.btnLoading(subBtn, true, 'فایلی ئێکسڵ دروست دەکرێت...');
@@ -1486,23 +1611,70 @@ const AdminView = (() => {
                 ? `لە ${exportFrom} بۆ ${exportTo}`
                 : (exportFrom ? `لە ${exportFrom} بەرەو سەرەوە` : (exportTo ? `تا ${exportTo}` : 'هەموو بەروارەکان'));
 
+              const effFrom = exportFrom || UI.daysAgoStr(6);
+              const effTo = exportTo || UI.todayStr();
+              const officialWorkingDays = getWorkingDaysInRange(effFrom, effTo);
+
               const delayMinutes = enableDelay ? UI.timeToMinutes(delayHour) : null;
+              let sheetsCreated = 0;
 
               // ١. شیتی پوختەی گشتی
               if (includeSummary) {
-                const summaryHeaders = [
-                  '#',
-                  'ناوی بەکارهێنەر',
-                  'پیشە',
-                  'ژمارەی گەشت',
-                  'کۆی کێش (کگم)',
-                  'کۆی پارچە',
-                  'کۆی وەسڵ',
-                  'کۆی پارەی هێنراوە (د.ع)'
-                ];
-                if (includeAlone) summaryHeaders.push('بەتەنیا دەرچوون');
-                if (includeSecond) summaryHeaders.push('باری دووەم');
-                if (enableDelay) summaryHeaders.push(`کاتی تاخیربوون (دوای ${delayHour})`);
+                const summaryHeaders = ['#', 'ناوی بەکارهێنەر', 'پیشە'];
+                const summaryCols = [{ wch: 6 }, { wch: 22 }, { wch: 18 }];
+
+                if (includeDayTrips) {
+                  summaryHeaders.push('دەرچوونی ڕۆژ');
+                  summaryCols.push({ wch: 14 });
+                }
+                if (includeTripsCount) {
+                  summaryHeaders.push('ژمارەی گەشت');
+                  summaryCols.push({ wch: 14 });
+                }
+                if (includeWeight) {
+                  summaryHeaders.push('کۆی کێش (کگم)');
+                  summaryCols.push({ wch: 16 });
+                  if (includePerDay) {
+                    summaryHeaders.push('کێش / ڕۆژ (کگم)');
+                    summaryCols.push({ wch: 16 });
+                  }
+                }
+                if (includePieces) {
+                  summaryHeaders.push('کۆی پارچە');
+                  summaryCols.push({ wch: 14 });
+                  if (includePerDay) {
+                    summaryHeaders.push('پارچە / ڕۆژ');
+                    summaryCols.push({ wch: 14 });
+                  }
+                }
+                if (includeReceipts) {
+                  summaryHeaders.push('کۆی وەسڵ');
+                  summaryCols.push({ wch: 14 });
+                  if (includePerDay) {
+                    summaryHeaders.push('وەسڵ / ڕۆژ');
+                    summaryCols.push({ wch: 14 });
+                  }
+                }
+                if (includeMoney) {
+                  summaryHeaders.push('کۆی پارەی هێنراوە (د.ع)');
+                  summaryCols.push({ wch: 24 });
+                  if (includePerDay) {
+                    summaryHeaders.push('پارە / ڕۆژ (د.ع)');
+                    summaryCols.push({ wch: 20 });
+                  }
+                }
+                if (includeAlone) {
+                  summaryHeaders.push('بەتەنیا دەرچوون');
+                  summaryCols.push({ wch: 16 });
+                }
+                if (includeSecond) {
+                  summaryHeaders.push('باری دووەم');
+                  summaryCols.push({ wch: 14 });
+                }
+                if (enableDelay) {
+                  summaryHeaders.push(`کاتی تاخیربوون (دوای ${delayHour})`);
+                  summaryCols.push({ wch: 22 });
+                }
 
                 const summaryRows = [
                   ['سیستەمی گەیاندن — پوختەی گشتی بەکارهێنەران'],
@@ -1513,6 +1685,7 @@ const AdminView = (() => {
 
                 let grandTrips = 0, grandWeight = 0, grandPieces = 0, grandReceipts = 0, grandMoney = 0;
                 let grandAlone = 0, grandSecond = 0, grandLateMins = 0;
+                let grandDays = 0;
 
                 const sortedSelectedUsers = allUsers.filter(u => selectedUsers.has(u.username));
                 sortedSelectedUsers.forEach((u, idx) => {
@@ -1520,10 +1693,20 @@ const AdminView = (() => {
                   if (!includeSecond) {
                     uRecs = uRecs.filter(r => cargoIdxOf(r) === 0);
                   }
+
+                  // دەرچوونی ڕۆژ: تەنها ژمارەی ڕۆژە ناوازەکانی دەرچوون (بەبێ وشەی ڕۆژ یان ئیجازە)
+                  const userTripDates = new Set(uRecs.map(r => r.record_date).filter(Boolean));
+                  const userDaysWorked = userTripDates.size;
+
                   const uWeight = uRecs.reduce((s, r) => s + UI.cleanInt(r.cargo_weight), 0);
                   const uPieces = uRecs.reduce((s, r) => s + UI.cleanInt(r.pieces_count), 0);
                   const uReceipts = uRecs.reduce((s, r) => s + UI.cleanInt(r.receipt_number), 0);
                   const uMoney = uRecs.reduce((s, r) => s + UI.cleanInt(r.collected_money), 0);
+
+                  const weightPerDay = userDaysWorked > 0 ? Math.round(uWeight / userDaysWorked) : 0;
+                  const piecesPerDay = userDaysWorked > 0 ? Math.round(uPieces / userDaysWorked) : 0;
+                  const receiptsPerDay = userDaysWorked > 0 ? Math.round(uReceipts / userDaysWorked) : 0;
+                  const moneyPerDay = userDaysWorked > 0 ? Math.round(uMoney / userDaysWorked) : 0;
 
                   // بەتەنیا دەرچوون: خانەی دابەشکار «بەتەنها» بێت، و خانەی سایەق تەنها ناوی ئەم یوسەرە بێت
                   const uAlone = uRecs.filter(r => isAloneTrip(r) && UI.recMatchesUser(r, 'driver', u)).length;
@@ -1548,17 +1731,31 @@ const AdminView = (() => {
                   grandAlone += uAlone;
                   grandSecond += uSecond;
                   grandLateMins += uLateMins;
+                  grandDays += userDaysWorked;
 
                   const sRow = [
                     idx + 1,
                     u.username,
-                    u.profession || '—',
-                    uRecs.length,
-                    uWeight,
-                    uPieces,
-                    uReceipts,
-                    uMoney
+                    u.profession || '—'
                   ];
+                  if (includeDayTrips) sRow.push(userDaysWorked);
+                  if (includeTripsCount) sRow.push(uRecs.length);
+                  if (includeWeight) {
+                    sRow.push(uWeight);
+                    if (includePerDay) sRow.push(weightPerDay);
+                  }
+                  if (includePieces) {
+                    sRow.push(uPieces);
+                    if (includePerDay) sRow.push(piecesPerDay);
+                  }
+                  if (includeReceipts) {
+                    sRow.push(uReceipts);
+                    if (includePerDay) sRow.push(receiptsPerDay);
+                  }
+                  if (includeMoney) {
+                    sRow.push(uMoney);
+                    if (includePerDay) sRow.push(moneyPerDay);
+                  }
                   if (includeAlone) sRow.push(uAlone);
                   if (includeSecond) sRow.push(uSecond);
                   if (enableDelay) sRow.push(uLateMins > 0 ? UI.durationToHMM(uLateMins) : '-');
@@ -1569,13 +1766,26 @@ const AdminView = (() => {
                 const sTotal = [
                   'کۆی گشتی',
                   '',
-                  '',
-                  grandTrips,
-                  grandWeight,
-                  grandPieces,
-                  grandReceipts,
-                  grandMoney
+                  ''
                 ];
+                if (includeDayTrips) sTotal.push(grandDays);
+                if (includeTripsCount) sTotal.push(grandTrips);
+                if (includeWeight) {
+                  sTotal.push(grandWeight);
+                  if (includePerDay) sTotal.push(grandDays > 0 ? Math.round(grandWeight / grandDays) : 0);
+                }
+                if (includePieces) {
+                  sTotal.push(grandPieces);
+                  if (includePerDay) sTotal.push(grandDays > 0 ? Math.round(grandPieces / grandDays) : 0);
+                }
+                if (includeReceipts) {
+                  sTotal.push(grandReceipts);
+                  if (includePerDay) sTotal.push(grandDays > 0 ? Math.round(grandReceipts / grandDays) : 0);
+                }
+                if (includeMoney) {
+                  sTotal.push(grandMoney);
+                  if (includePerDay) sTotal.push(grandDays > 0 ? Math.round(grandMoney / grandDays) : 0);
+                }
                 if (includeAlone) sTotal.push(grandAlone);
                 if (includeSecond) sTotal.push(grandSecond);
                 if (enableDelay) sTotal.push(grandLateMins > 0 ? UI.durationToHMM(grandLateMins) : '-');
@@ -1584,21 +1794,6 @@ const AdminView = (() => {
 
                 const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
                 wsSummary['!views'] = [{ RTL: true }];
-
-                const summaryCols = [
-                  { wch: 6 },
-                  { wch: 22 },
-                  { wch: 18 },
-                  { wch: 14 },
-                  { wch: 16 },
-                  { wch: 14 },
-                  { wch: 14 },
-                  { wch: 24 }
-                ];
-                if (includeAlone) summaryCols.push({ wch: 16 });
-                if (includeSecond) summaryCols.push({ wch: 14 });
-                if (enableDelay) summaryCols.push({ wch: 22 });
-
                 wsSummary['!cols'] = summaryCols;
                 wsSummary['!merges'] = [
                   { s: { r: 0, c: 0 }, e: { r: 0, c: summaryCols.length - 1 } },
@@ -1606,188 +1801,275 @@ const AdminView = (() => {
                 ];
 
                 XLSX.utils.book_append_sheet(wb, wsSummary, 'پوختەی گشتی');
+                sheetsCreated++;
               }
 
               // ٢. شیتێکی سەربەخۆ بۆ هەر بەکارهێنەرێکی هەڵبژێردراو
-              const selectedUsersList = allUsers.filter(u => selectedUsers.has(u.username));
-              let sheetsCreated = 0;
+              if (includeUserSheets) {
+                const selectedUsersList = allUsers.filter(u => selectedUsers.has(u.username));
 
-              for (const u of selectedUsersList) {
-                let uRecs = exportRecords.filter(r => userMatchesRecord(u, r));
-                if (!includeSecond) {
-                  uRecs = uRecs.filter(r => cargoIdxOf(r) === 0);
-                }
-                const totalWeight = uRecs.reduce((s, r) => s + UI.cleanInt(r.cargo_weight), 0);
-                const totalPieces = uRecs.reduce((s, r) => s + UI.cleanInt(r.pieces_count), 0);
-                const totalReceipts = uRecs.reduce((s, r) => s + UI.cleanInt(r.receipt_number), 0);
-                const totalMoney = uRecs.reduce((s, r) => s + UI.cleanInt(r.collected_money), 0);
-                const uAlone = uRecs.filter(r => isAloneTrip(r) && UI.recMatchesUser(r, 'driver', u)).length;
-                const uSecond = uRecs.filter(r => cargoIdxOf(r) >= 1).length;
+                for (const u of selectedUsersList) {
+                  let uRecs = exportRecords.filter(r => userMatchesRecord(u, r));
+                  if (!includeSecond) {
+                    uRecs = uRecs.filter(r => cargoIdxOf(r) === 0);
+                  }
+                  const totalWeight = uRecs.reduce((s, r) => s + UI.cleanInt(r.cargo_weight), 0);
+                  const totalPieces = uRecs.reduce((s, r) => s + UI.cleanInt(r.pieces_count), 0);
+                  const totalReceipts = uRecs.reduce((s, r) => s + UI.cleanInt(r.receipt_number), 0);
+                  const totalMoney = uRecs.reduce((s, r) => s + UI.cleanInt(r.collected_money), 0);
+                  const uAlone = uRecs.filter(r => isAloneTrip(r) && UI.recMatchesUser(r, 'driver', u)).length;
+                  const uSecond = uRecs.filter(r => cargoIdxOf(r) >= 1).length;
 
-                let userTotalLateMins = 0;
-                if (enableDelay && delayMinutes !== null) {
-                  uRecs.forEach(r => {
-                    const arr = UI.timeToMinutes(r.arrival_time);
-                    if (arr !== null && arr > delayMinutes) {
-                      userTotalLateMins += (arr - delayMinutes);
-                    }
-                  });
-                }
+                  // دەرچوونی ڕۆژ و ئیجازەکان بۆ ئەم بەکارهێنەرە
+                  const userTripDates = new Set(uRecs.map(r => r.record_date).filter(Boolean));
+                  const userDaysWorked = userTripDates.size;
+                  const missedWorkingDays = officialWorkingDays.filter(dStr => !userTripDates.has(dStr));
+                  const leaveDaysCount = missedWorkingDays.length;
 
-                let summaryLine = `کۆی گەشت: ${uRecs.length} | کۆی کێش: ${totalWeight} کگم | کۆی پارچە: ${totalPieces} | کۆی وەسڵ: ${totalReceipts} | کۆی پارە: ${totalMoney.toLocaleString('en-US')} د.ع`;
-                if (includeSecond) summaryLine += ` | باری دووەم: ${uSecond}`;
-                if (includeAlone) summaryLine += ` | بەتەنیا: ${uAlone}`;
-                if (enableDelay) summaryLine += ` | کۆی تاخیربوون: ${userTotalLateMins > 0 ? UI.durationToHMM(userTotalLateMins) : '0:00'}`;
+                  const weightPerDay = userDaysWorked > 0 ? Math.round(totalWeight / userDaysWorked) : 0;
+                  const piecesPerDay = userDaysWorked > 0 ? Math.round(totalPieces / userDaysWorked) : 0;
+                  const receiptsPerDay = userDaysWorked > 0 ? Math.round(totalReceipts / userDaysWorked) : 0;
+                  const moneyPerDay = userDaysWorked > 0 ? Math.round(totalMoney / userDaysWorked) : 0;
 
-                const sheetHeaders = [
-                  '#',
-                  'بەروار',
-                  'شۆفێر',
-                  'دابەشکار',
-                  'مەندوب',
-                  'زۆن',
-                  'سەیارە',
-                  'کێشی بار (کگم)',
-                  'پارچەکان',
-                  'وەسڵ',
-                  'کاتی دەرچوون',
-                  'کاتی ناو زۆن',
-                  'کاتی دەرێی زۆن',
-                  'کاتی گەشتنەوە',
-                  'کاتی کارکردن'
-                ];
-                if (enableDelay) sheetHeaders.push(`کاتی تاخیربوون (دوای ${delayHour})`);
-                if (includeSecond) sheetHeaders.push('باری دووەم');
-                if (includeAlone) sheetHeaders.push('بەتەنها دەرچوون');
-                sheetHeaders.push('پارەی هێنراوە (د.ع)');
-
-                const sheetRows = [
-                  ['سیستەمی بەڕێوەبردنی گەیاندن — ڕاپۆرتی تۆمارەکانی گەیاندن'],
-                  ['ناوی بەکارهێنەر:', u.username, '', '', 'پیشە:', u.profession || '—'],
-                  ['مەودای بەروار:', dateRangeStr, '', '', 'بەرواری دەرکردن:', `${UI.todayStr()} ${UI.nowTime()}`],
-                  [summaryLine],
-                  [],
-                  sheetHeaders
-                ];
-
-                if (!uRecs.length) {
-                  sheetRows.push(['هیچ تۆمارێک نەدۆزرایەوە بۆ ئەم بەکارهێنەرە لەم بەروارەدا.']);
-                } else {
-                  uRecs.forEach((r, idx) => {
-                    const isAlone = isAloneTrip(r);
-                    const cIdx = cargoIdxOf(r);
-
-                    let rowLateStr = '-';
-                    if (enableDelay && delayMinutes !== null) {
+                  let userTotalLateMins = 0;
+                  if (enableDelay && delayMinutes !== null) {
+                    uRecs.forEach(r => {
                       const arr = UI.timeToMinutes(r.arrival_time);
                       if (arr !== null && arr > delayMinutes) {
-                        rowLateStr = UI.durationToHMM(arr - delayMinutes);
+                        userTotalLateMins += (arr - delayMinutes);
                       }
+                    });
+                  }
+
+                  let summaryParts = [];
+                  if (includeTripsCount) summaryParts.push(`کۆی گەشت: ${uRecs.length}`);
+                  if (includeDayTrips) {
+                    summaryParts.push(`دەرچوونی ڕۆژ: ${userDaysWorked}`);
+                    if (leaveDaysCount > 0) summaryParts.push(`ئیجازە: ${leaveDaysCount} ڕۆژ`);
+                  }
+                  if (includeWeight) {
+                    summaryParts.push(`کۆی کێش: ${totalWeight} کگم`);
+                    if (includePerDay && userDaysWorked > 0) {
+                      summaryParts.push(`تێکڕای کێش/ڕۆژ: ${weightPerDay} کگم`);
                     }
+                  }
+                  if (includePieces) {
+                    summaryParts.push(`کۆی پارچە: ${totalPieces}`);
+                    if (includePerDay && userDaysWorked > 0) {
+                      summaryParts.push(`تێکڕای پارچە/ڕۆژ: ${piecesPerDay}`);
+                    }
+                  }
+                  if (includeReceipts) {
+                    summaryParts.push(`کۆی وەسڵ: ${totalReceipts}`);
+                    if (includePerDay && userDaysWorked > 0) {
+                      summaryParts.push(`تێکڕای وەسڵ/ڕۆژ: ${receiptsPerDay}`);
+                    }
+                  }
+                  if (includeMoney) {
+                    summaryParts.push(`کۆی پارە: ${totalMoney.toLocaleString('en-US')} د.ع`);
+                    if (includePerDay && userDaysWorked > 0) {
+                      summaryParts.push(`تێکڕای پارە/ڕۆژ: ${moneyPerDay.toLocaleString('en-US')} د.ع`);
+                    }
+                  }
+                  if (includeSecond) summaryParts.push(`باری دووەم: ${uSecond}`);
+                  if (includeAlone) summaryParts.push(`بەتەنیا: ${uAlone}`);
+                  if (enableDelay) summaryParts.push(`کۆی تاخیربوون: ${userTotalLateMins > 0 ? UI.durationToHMM(userTotalLateMins) : '0:00'}`);
 
-                    const rRow = [
-                      idx + 1,
-                      r.record_date || '',
-                      r.driver || '',
-                      r.distributor || '',
-                      r.delegate || '',
-                      r.zone || '',
-                      r.vehicle || '',
-                      UI.cleanInt(r.cargo_weight),
-                      UI.cleanInt(r.pieces_count),
-                      UI.cleanInt(r.receipt_number),
-                      r.record_time || '',
-                      r.in_zone_time || '',
-                      r.out_zone_time || '',
-                      r.arrival_time || '',
-                      UI.workTimeDisplay(r)
-                    ];
-                    if (enableDelay) rRow.push(rowLateStr);
-                    if (includeSecond) rRow.push(cIdx >= 1 ? (CONFIG.CARGO_LABELS[cIdx] || 'باری دووەم') : '-');
-                    if (includeAlone) rRow.push(isAlone ? 'بەتەنها' : '-');
-                    rRow.push(UI.cleanInt(r.collected_money));
+                  const summaryLine = summaryParts.length ? summaryParts.join(' | ') : '—';
 
-                    sheetRows.push(rRow);
-                  });
-
-                  const totalWorkDuration = UI.fmtDuration(uRecs.reduce((s, r) => {
-                    const d = UI.recordDurationMinutes(r);
-                    return s + (d === null ? 0 : d);
-                  }, 0) || null);
-
-                  const rTotal = [
-                    'کۆی گشتی',
-                    '',
-                    '',
-                    '',
-                    '',
-                    '',
-                    '',
-                    totalWeight,
-                    totalPieces,
-                    totalReceipts,
-                    '',
-                    '',
-                    '',
-                    '',
-                    totalWorkDuration
+                  const sheetHeaders = [
+                    '#',
+                    'بەروار',
+                    'شۆفێر',
+                    'دابەشکار',
+                    'مەندوب',
+                    'زۆن',
+                    'سەیارە'
                   ];
-                  if (enableDelay) rTotal.push(userTotalLateMins > 0 ? UI.durationToHMM(userTotalLateMins) : '-');
-                  if (includeSecond) rTotal.push(uSecond);
-                  if (includeAlone) rTotal.push(uAlone);
-                  rTotal.push(totalMoney);
+                  const cols = [
+                    { wch: 6 },
+                    { wch: 14 },
+                    { wch: 18 },
+                    { wch: 18 },
+                    { wch: 18 },
+                    { wch: 20 },
+                    { wch: 14 }
+                  ];
 
-                  sheetRows.push(rTotal);
+                  if (includeWeight) {
+                    sheetHeaders.push('کێشی بار (کگم)');
+                    cols.push({ wch: 15 });
+                  }
+                  if (includePieces) {
+                    sheetHeaders.push('پارچەکان');
+                    cols.push({ wch: 12 });
+                  }
+                  if (includeReceipts) {
+                    sheetHeaders.push('وەسڵ');
+                    cols.push({ wch: 12 });
+                  }
+                  if (includeWorkTime) {
+                    sheetHeaders.push('کاتی دەرچوون', 'کاتی ناو زۆن', 'کاتی دەرێی زۆن', 'کاتی گەشتنەوە', 'کاتی کارکردن');
+                    cols.push({ wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 });
+                  }
+                  if (enableDelay) {
+                    sheetHeaders.push(`کاتی تاخیربوون (دوای ${delayHour})`);
+                    cols.push({ wch: 22 });
+                  }
+                  if (includeSecond) {
+                    sheetHeaders.push('باری دووەم');
+                    cols.push({ wch: 14 });
+                  }
+                  if (includeAlone) {
+                    sheetHeaders.push('بەتەنها دەرچوون');
+                    cols.push({ wch: 16 });
+                  }
+                  if (includeMoney) {
+                    sheetHeaders.push('پارەی هێنراوە (د.ع)');
+                    cols.push({ wch: 20 });
+                  }
+
+                  const sheetRows = [
+                    ['سیستەمی بەڕێوەبردنی گەیاندن — ڕاپۆرتی تۆمارەکانی گەیاندن'],
+                    ['ناوی بەکارهێنەر:', u.username, '', '', 'پیشە:', u.profession || '—'],
+                    ['مەودای بەروار:', dateRangeStr, '', '', 'بەرواری دەرکردن:', `${UI.todayStr()} ${UI.nowTime()}`],
+                    [summaryLine],
+                    [],
+                    sheetHeaders
+                  ];
+
+                  let allSheetItems = uRecs.map(r => ({ type: 'record', date: r.record_date || '', record: r }));
+                  if (includeDayTrips && missedWorkingDays.length) {
+                    missedWorkingDays.forEach(dStr => {
+                      allSheetItems.push({ type: 'leave', date: dStr });
+                    });
+                  }
+                  allSheetItems.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+                  if (!allSheetItems.length) {
+                    sheetRows.push(['هیچ تۆمارێک نەدۆزرایەوە بۆ ئەم بەکارهێنەرە لەم بەروارەدا.']);
+                  } else {
+                    allSheetItems.forEach((item, idx) => {
+                      if (item.type === 'record') {
+                        const r = item.record;
+                        const isAlone = isAloneTrip(r);
+                        const cIdx = cargoIdxOf(r);
+
+                        let rowLateStr = '-';
+                        if (enableDelay && delayMinutes !== null) {
+                          const arr = UI.timeToMinutes(r.arrival_time);
+                          if (arr !== null && arr > delayMinutes) {
+                            rowLateStr = UI.durationToHMM(arr - delayMinutes);
+                          }
+                        }
+
+                        const rRow = [
+                          idx + 1,
+                          r.record_date || '',
+                          r.driver || '',
+                          r.distributor || '',
+                          r.delegate || '',
+                          r.zone || '',
+                          r.vehicle || ''
+                        ];
+                        if (includeWeight) rRow.push(UI.cleanInt(r.cargo_weight));
+                        if (includePieces) rRow.push(UI.cleanInt(r.pieces_count));
+                        if (includeReceipts) rRow.push(UI.cleanInt(r.receipt_number));
+                        if (includeWorkTime) {
+                          rRow.push(
+                            r.record_time || '',
+                            r.in_zone_time || '',
+                            r.out_zone_time || '',
+                            r.arrival_time || '',
+                            UI.workTimeDisplay(r)
+                          );
+                        }
+                        if (enableDelay) rRow.push(rowLateStr);
+                        if (includeSecond) rRow.push(cIdx >= 1 ? (CONFIG.CARGO_LABELS[cIdx] || 'باری دووەم') : '-');
+                        if (includeAlone) rRow.push(isAlone ? 'بەتەنها' : '-');
+                        if (includeMoney) rRow.push(UI.cleanInt(r.collected_money));
+
+                        sheetRows.push(rRow);
+                      } else {
+                        // ڕۆژی دەرنەچوون (ئیجازە)
+                        const rRow = [
+                          idx + 1,
+                          item.date,
+                          '—',
+                          '—',
+                          '—',
+                          '—',
+                          '—'
+                        ];
+                        if (includeWeight) rRow.push(0);
+                        if (includePieces) rRow.push(0);
+                        if (includeReceipts) rRow.push(0);
+                        if (includeWorkTime) {
+                          rRow.push('—', '—', '—', '—', 'ئیجازە');
+                        }
+                        if (enableDelay) rRow.push('-');
+                        if (includeSecond) rRow.push('-');
+                        if (includeAlone) rRow.push('-');
+                        if (includeMoney) rRow.push(0);
+
+                        sheetRows.push(rRow);
+                      }
+                    });
+
+                    const totalWorkDuration = UI.fmtDuration(uRecs.reduce((s, r) => {
+                      const d = UI.recordDurationMinutes(r);
+                      return s + (d === null ? 0 : d);
+                    }, 0) || null);
+
+                    const rTotal = [
+                      'کۆی گشتی',
+                      '',
+                      '',
+                      '',
+                      '',
+                      '',
+                      ''
+                    ];
+                    if (includeWeight) rTotal.push(totalWeight);
+                    if (includePieces) rTotal.push(totalPieces);
+                    if (includeReceipts) rTotal.push(totalReceipts);
+                    if (includeWorkTime) {
+                      rTotal.push('', '', '', '', totalWorkDuration);
+                    }
+                    if (enableDelay) rTotal.push(userTotalLateMins > 0 ? UI.durationToHMM(userTotalLateMins) : '-');
+                    if (includeSecond) rTotal.push(uSecond);
+                    if (includeAlone) rTotal.push(uAlone);
+                    if (includeMoney) rTotal.push(totalMoney);
+
+                    sheetRows.push(rTotal);
+                  }
+
+                  const ws = XLSX.utils.aoa_to_sheet(sheetRows);
+                  ws['!views'] = [{ RTL: true }];
+                  ws['!cols'] = cols;
+                  ws['!merges'] = [
+                    { s: { r: 0, c: 0 }, e: { r: 0, c: cols.length - 1 } },
+                    { s: { r: 1, c: 1 }, e: { r: 1, c: 3 } },
+                    { s: { r: 2, c: 1 }, e: { r: 2, c: 3 } },
+                    { s: { r: 3, c: 0 }, e: { r: 3, c: cols.length - 1 } }
+                  ];
+
+                  // ناوی شیتەکە دەبێت تا ٣١ پیت بێت و هێما نایاساییەکانی تێدا نەبێت
+                  let cleanName = String(u.username || 'یوسەر')
+                    .replace(/[\\/?*:[\]]/g, '')
+                    .trim()
+                    .slice(0, 27);
+                  if (!cleanName) cleanName = 'یوسەر';
+
+                  let finalSheetName = cleanName;
+                  let c = 2;
+                  while (wb.SheetNames.includes(finalSheetName)) {
+                    finalSheetName = `${cleanName.slice(0, 24)} (${c++})`;
+                  }
+
+                  XLSX.utils.book_append_sheet(wb, ws, finalSheetName);
+                  sheetsCreated++;
                 }
-
-                const ws = XLSX.utils.aoa_to_sheet(sheetRows);
-                ws['!views'] = [{ RTL: true }];
-
-                const cols = [
-                  { wch: 6 },
-                  { wch: 14 },
-                  { wch: 18 },
-                  { wch: 18 },
-                  { wch: 18 },
-                  { wch: 20 },
-                  { wch: 14 },
-                  { wch: 15 },
-                  { wch: 12 },
-                  { wch: 12 },
-                  { wch: 14 },
-                  { wch: 14 },
-                  { wch: 14 },
-                  { wch: 14 },
-                  { wch: 14 }
-                ];
-                if (enableDelay) cols.push({ wch: 22 });
-                if (includeSecond) cols.push({ wch: 14 });
-                if (includeAlone) cols.push({ wch: 16 });
-                cols.push({ wch: 20 });
-
-                ws['!cols'] = cols;
-                ws['!merges'] = [
-                  { s: { r: 0, c: 0 }, e: { r: 0, c: cols.length - 1 } },
-                  { s: { r: 1, c: 1 }, e: { r: 1, c: 3 } },
-                  { s: { r: 2, c: 1 }, e: { r: 2, c: 3 } },
-                  { s: { r: 3, c: 0 }, e: { r: 3, c: cols.length - 1 } }
-                ];
-
-                // ناوی شیتەکە دەبێت تا ٣١ پیت بێت و هێما نایاساییەکانی تێدا نەبێت
-                let cleanName = String(u.username || 'یوسەر')
-                  .replace(/[\\/?*:[\]]/g, '')
-                  .trim()
-                  .slice(0, 27);
-                if (!cleanName) cleanName = 'یوسەر';
-
-                let finalSheetName = cleanName;
-                let c = 2;
-                while (wb.SheetNames.includes(finalSheetName)) {
-                  finalSheetName = `${cleanName.slice(0, 24)} (${c++})`;
-                }
-
-                XLSX.utils.book_append_sheet(wb, ws, finalSheetName);
-                sheetsCreated++;
               }
 
               const cleanDate = (exportFrom || UI.todayStr()).replace(/[^0-9-]/g, '');
