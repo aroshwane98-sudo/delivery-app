@@ -443,9 +443,6 @@ const AdminView = (() => {
             <button type="button" class="btn btn-ghost btn-sm" id="admin-fix-ids-btn" title="پڕکردنەوەی ئایدی تۆمارە کۆنەکان لە usersv2">
               🔗 ئایدیەکان ڕێکبخە
             </button>
-            <button type="button" class="btn btn-primary btn-sm" id="admin-add-rec-btn">
-              ➕ زیادکردنی باری نوێ
-            </button>
           </div>
         </div>
 
@@ -543,7 +540,6 @@ const AdminView = (() => {
     $('#admin-print-btn', wrap).addEventListener('click', () => printRecords());
     $('#admin-excel-btn', wrap).addEventListener('click', () => openExcelExportModal({ from: state.from, to: state.to, records: state.records }));
     $('#admin-fix-ids-btn', wrap).addEventListener('click', () => runUserIdBackfill());
-    $('#admin-add-rec-btn', wrap).addEventListener('click', () => openRecordModal());
 
     renderRecordsResults(wrap);
   }
@@ -682,147 +678,277 @@ const AdminView = (() => {
     });
   }
 
-  // هەمان دوگمەی ⊞ ی فۆڕمی دەستکاری داتا — زیادکردنی خانەی دووەم
-  const setupSecondFieldToggle = (root, btnId, wrapId, inputId) => {
-    const btn = root.querySelector(btnId);
-    const wrap = root.querySelector(wrapId);
-    const inp = root.querySelector(inputId);
-    if (!btn || !wrap) return;
-    btn.addEventListener('click', () => {
-      const isHidden = wrap.style.display === 'none';
-      wrap.style.display = isHidden ? '' : 'none';
-      btn.classList.toggle('active', isHidden);
-      btn.textContent = isHidden ? '✕' : '⊞';
-      if (isHidden && inp) inp.focus();
-      else if (!isHidden && inp) inp.value = '';
+  /* ---------------- گرووپی ناو و خانە ژمارەییەکان (هاوشێوەی فۆڕمی دەرچوون) ---------------- */
+
+  const createRecNameGroup = (opts = {}) => {
+    const title = opts.title || '';
+    const items = opts.items || (() => []);
+    const max = opts.max || 4;
+    const addTitle = opts.addTitle || 'زیادکردنی خانەی تر';
+
+    const el = document.createElement('div');
+    el.className = 'name-group';
+    const rows = [];
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'btn-field-add ng-add';
+    addBtn.textContent = '⊞';
+    addBtn.title = addTitle;
+
+    const refreshAdd = () => { addBtn.style.display = rows.length >= max ? 'none' : ''; };
+
+    const makeRow = (value, isFirst) => {
+      const row = document.createElement('div');
+      row.className = 'ng-row' + (isFirst ? ' ng-first' : ' ng-extra');
+
+      const field = document.createElement('div');
+      field.className = 'ng-field';
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.className = 'ng-input';
+      inp.placeholder = title;
+      inp.value = value || '';
+      field.appendChild(inp);
+      row.appendChild(field);
+
+      const btns = document.createElement('div');
+      btns.className = 'ng-btns';
+      row.appendChild(btns);
+
+      const rowObj = { row, inp, btns, isFirst };
+      rows.push(rowObj);
+      el.appendChild(row);
+
+      UI.autocomplete(inp, items);
+      if (isFirst) {
+        btns.appendChild(addBtn);
+      } else {
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'btn-field-add ng-remove active';
+        rm.textContent = '✕';
+        rm.title = 'سڕینەوە';
+        rm.addEventListener('click', () => {
+          const idx = rows.indexOf(rowObj);
+          if (idx >= 0) rows.splice(idx, 1);
+          row.remove();
+          refreshAdd();
+        });
+        btns.appendChild(rm);
+      }
+      refreshAdd();
+      return rowObj;
+    };
+
+    const initial = Array.isArray(opts.initial) && opts.initial.length ? opts.initial : [''];
+    makeRow(initial[0] || '', true);
+    for (let i = 1; i < Math.min(initial.length, max); i++) makeRow(initial[i], false);
+
+    addBtn.addEventListener('click', () => {
+      if (rows.length >= max) return;
+      const r = makeRow('', false);
+      r.inp.focus();
+    });
+
+    return {
+      el,
+      getValues: () => rows.map(r => r.inp.value.trim()).filter(Boolean),
+      joined: (sep = ' و ') => rows.map(r => r.inp.value.trim()).filter(Boolean).join(sep),
+      clearInvalid: () => rows.forEach(r => r.inp.classList.remove('invalid')),
+      markFirstInvalid: () => { if (rows[0]) rows[0].inp.classList.add('invalid'); },
+    };
+  };
+
+  const wireRecExprField = (inp, opts = {}) => {
+    if (!inp) return;
+    UI.wireThousands(inp, { allowOperators: true });
+
+    if (opts.maxDigits) {
+      inp.addEventListener('input', () => {
+        const raw = inp.value;
+        if (!UI.hasOperator(raw)) {
+          const latin = UI.toLatinDigits(raw).replace(/[^0-9]/g, '');
+          if (latin.length > opts.maxDigits) {
+            inp.value = latin.slice(0, opts.maxDigits);
+          }
+        }
+      });
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'expr-wrap';
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    inp.classList.add('expr-input');
+
+    const plusBtn = document.createElement('button');
+    plusBtn.type = 'button';
+    plusBtn.className = 'expr-plus-btn';
+    plusBtn.tabIndex = -1;
+    plusBtn.setAttribute('aria-label', 'کۆکردنەوە');
+    plusBtn.textContent = '+';
+    wrap.appendChild(plusBtn);
+
+    const syncPlus = () => {
+      const v = inp.value.trim();
+      const show = !inp.readOnly && !inp.disabled && /[0-9٠-٩۰-۹]$/.test(v);
+      plusBtn.classList.toggle('show', show);
+    };
+    plusBtn.addEventListener('mousedown', e => e.preventDefault());
+    plusBtn.addEventListener('click', () => {
+      if (inp.dataset.raw) { inp.value = inp.dataset.raw; delete inp.dataset.raw; }
+      const v = inp.value.trim();
+      if (!/[0-9٠-٩۰-۹]$/.test(v)) return;
+      inp.value = v + '+';
+      inp.focus();
+      try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (_) { }
+      syncPlus();
+    });
+    inp.addEventListener('input', syncPlus);
+    inp.addEventListener('focus', () => setTimeout(syncPlus, 0));
+    inp.addEventListener('blur', () => setTimeout(syncPlus, 0));
+    syncPlus();
+
+    inp.addEventListener('blur', () => {
+      const raw = inp.value.trim();
+      if (UI.hasOperator(raw)) {
+        inp.dataset.raw = raw;
+        const total = UI.cleanInt(raw);
+        inp.value = UI.fmtNum(total);
+        if (opts.maxVal && total > opts.maxVal) {
+          inp.classList.add('invalid');
+          UI.toast(`کۆی ئەم خانەیە نابێت لە ${opts.maxVal} زیاتر بێت`, 'warning', 3500);
+        } else if (opts.minVal && total < opts.minVal) {
+          inp.classList.add('invalid');
+          UI.toast(`کۆی ئەم خانەیە نابێت لە ${opts.minVal} کەمتر بێت`, 'warning', 3500);
+        } else {
+          inp.classList.remove('invalid');
+        }
+      } else {
+        delete inp.dataset.raw;
+        if (opts.maxVal) {
+          const num = UI.cleanInt(raw);
+          if (raw !== '' && (num < (opts.minVal ?? 1) || num > opts.maxVal)) {
+            inp.classList.add('invalid');
+            UI.toast('ژمارەی وەسڵ نابێت لە ٢ ژمارە زیاتر بێت (دەبێت لە نێوان ١ بۆ ٩٩ بێت)', 'warning', 3500);
+          } else {
+            inp.classList.remove('invalid');
+          }
+        }
+      }
+    });
+    inp.addEventListener('focus', () => {
+      if (inp.dataset.raw) inp.value = inp.dataset.raw;
     });
   };
 
-  async function openRecordModal(rec = null) {
+  const recExprValue = inp => {
+    if (!inp) return '';
+    const raw = (inp.dataset.raw || '').trim();
+    return raw || inp.value.trim();
+  };
+
+  async function openRecordModal(rec = null, opts = {}) {
     const isEdit = !!rec;
+    // ئەگەر یوسەر و زۆنەکان هێشتا بار نەکرابوون (بۆ نموونە لە فۆڕمی ڕاپۆرتەوە)، لێرە باریان دەکەین
+    let listsSnap = null;
+    if (!state.users.length || !state.zones.length) {
+      try {
+        listsSnap = await Store.loadLists();
+        if (!state.users.length) state.users = listsSnap.users || [];
+        if (!state.zones.length) state.zones = listsSnap.zones || [];
+      } catch (_) {}
+    }
     // ستوونی average_time — کۆگای کاتی کارکردن؛ خانەی دەستی تەنها کاتێک پیشان دەدرێت
     // کە ستوونەکە لە داتابەیسەکەدا بێت (ئەگینا پاشەکەوتکردن بە PGRST204 شکست دەهێنێت)
     const supportsWorkTime = await API.Records.hasColumn('average_time').catch(() => false);
     const distributors = Store.visible('users', state.users).filter(u => u.profession === CONFIG.PROFESSION_DISTRIBUTOR).map(u => ({ label: u.username }));
     const delegates = Store.visible('users', state.users).filter(u => u.profession === CONFIG.PROFESSION_DELEGATE).map(u => ({ label: u.username }));
-    const drivers = Store.visible('users', state.users).filter(u => u.profession === CONFIG.PROFESSION_DRIVER).map(u => ({ label: u.username }));
+    const drivers = Store.visible('users', state.users).filter(u => u.profession === CONFIG.PROFESSION_DRIVER || u.profession === CONFIG.PROFESSION_ASSISTANT).map(u => ({ label: u.username }));
     const zones = Store.visible('zones', state.zones).map(z => ({ label: z.name }));
 
-    // جیاکردنەوەی بەهای «X و Y» — هەمان شێوازی فۆڕمی دەستکاری داتا
-    const splitCombined = value => {
-      const parts = String(value || '').split(/\s+و\s+/).filter(Boolean);
-      if (parts.length <= 1) return { first: value || '', second: '' };
-      return { first: parts[0], second: parts.slice(1).join(' و ') };
-    };
-    const distParts = splitCombined(rec?.distributor);
-    const delParts = splitCombined(rec?.delegate);
-    const zoneParts = splitCombined(rec?.zone);
-    const secAttrs = p => p.second ? '' : 'style="display:none"';
+    const splitList = value => String(value || '').split(/\s+و\s+/).map(s => s.trim()).filter(Boolean);
 
     const body = document.createElement('div');
     body.innerHTML = `
       <form id="adm-rec-form" novalidate>
         <div class="field"><label>بەروار *</label><input type="date" id="m-rec-date" value="${rec ? rec.record_date || UI.todayStr() : UI.todayStr()}"></div>
 
-        <div class="field"><label>ناوی شۆفێر *</label><input type="text" id="m-rec-drv" placeholder="هەڵبژێرە یان بنووسە" value="${rec ? UI.esc(rec.driver || '') : ''}"></div>
+        <div id="m-grp-driver"></div>
+        <div id="m-grp-distributor"></div>
+        <div id="m-grp-delegate"></div>
+        <div id="m-grp-zone"></div>
 
-        <div class="field">
-          <div class="field-label-row">
-            <label>ناوی دابەشکار *</label>
-            <button type="button" class="btn-field-add ${distParts.second ? 'active' : ''}" id="btn-toggle-dist2" title="زیادکردنی دابەشکاری دووەم">${distParts.second ? '✕' : '⊞'}</button>
-          </div>
-          <input id="m-rec-dist" type="text" placeholder="هەڵبژێرە یان بنووسە" value="${UI.esc(distParts.first)}">
-        </div>
-        <div class="field field-second" id="wrap-dist2" ${secAttrs(distParts)}>
-          <label>دابەشکاری دووەم</label>
-          <input id="m-rec-dist-2" type="text" placeholder="هەڵبژێرە یان بنووسە" value="${UI.esc(distParts.second)}">
-        </div>
-
-        <div class="field">
-          <div class="field-label-row">
-            <label>ناوی مەندوب *</label>
-            <button type="button" class="btn-field-add ${delParts.second ? 'active' : ''}" id="btn-toggle-del2" title="زیادکردنی مەندوبی دووەم">${delParts.second ? '✕' : '⊞'}</button>
-          </div>
-          <input id="m-rec-del" type="text" placeholder="هەڵبژێرە یان بنووسە" value="${UI.esc(delParts.first)}">
-        </div>
-        <div class="field field-second" id="wrap-del2" ${secAttrs(delParts)}>
-          <label>مەندوبی دووەم</label>
-          <input id="m-rec-del-2" type="text" placeholder="هەڵبژێرە یان بنووسە" value="${UI.esc(delParts.second)}">
-        </div>
-
-        <div class="field">
-          <div class="field-label-row">
-            <label>ناوچە / زۆن *</label>
-            <button type="button" class="btn-field-add ${zoneParts.second ? 'active' : ''}" id="btn-toggle-zone2" title="زیادکردنی زۆنی دووەم">${zoneParts.second ? '✕' : '⊞'}</button>
-          </div>
-          <input id="m-rec-zn" type="text" placeholder="هەڵبژێرە یان بنووسە" value="${UI.esc(zoneParts.first)}">
-        </div>
-        <div class="field field-second" id="wrap-zone2" ${secAttrs(zoneParts)}>
-          <label>ناوچە / زۆنی دووەم</label>
-          <input id="m-rec-zn-2" type="text" placeholder="هەڵبژێرە یان بنووسە" value="${UI.esc(zoneParts.second)}">
-        </div>
-
+        <div class="field"><input id="m-rec-veh" type="text" inputmode="numeric" placeholder="ژمارەی سەیارە *" value="${rec ? UI.esc(rec.vehicle || '') : ''}"></div>
         <div class="field-row">
-          <div class="field"><label>ژمارەی سەیارە *</label><input id="m-rec-veh" type="text" placeholder="هەڵبژێرە یان بنووسە" value="${rec ? UI.esc(rec.vehicle || '') : ''}"></div>
-          <div class="field"><label>کاتی دەرچوون *</label><input id="m-rec-trec" type="time" value="${rec ? rec.record_time || '' : UI.nowTime()}"></div>
+          <div class="field"><input id="m-rec-wt" type="text" inputmode="numeric" value="${rec && rec.cargo_weight ? (UI.hasOperator(rec.cargo_weight) ? rec.cargo_weight : UI.fmtNum(rec.cargo_weight)) : ''}" placeholder="کێشی بار (کگم) *"></div>
+          <div class="field"><input id="m-rec-pcs" type="text" inputmode="numeric" value="${rec && rec.pieces_count ? (UI.hasOperator(rec.pieces_count) ? rec.pieces_count : UI.fmtNum(rec.pieces_count)) : ''}" placeholder="ژمارەی پارچەکان *"></div>
         </div>
-        <div class="field-row">
-          <div class="field"><label>کێشی بار (کگم) *</label><input id="m-rec-wt" type="text" inputmode="numeric" value="${rec && rec.cargo_weight ? (UI.hasOperator(rec.cargo_weight) ? rec.cargo_weight : UI.fmtNum(rec.cargo_weight)) : ''}" placeholder="0"></div>
-          <div class="field"><label>ژمارەی پارچەکان *</label><input id="m-rec-pcs" type="text" inputmode="numeric" value="${rec && rec.pieces_count ? (UI.hasOperator(rec.pieces_count) ? rec.pieces_count : UI.fmtNum(rec.pieces_count)) : ''}" placeholder="0"></div>
-        </div>
-        <div class="field"><label>ژمارەی وەسڵ * <span style="font-weight:normal;font-size:12px;color:var(--text-muted)"></span></label><input id="m-rec-rcp" type="text" inputmode="numeric" placeholder="1-99" maxlength="10" value="${rec && rec.receipt_number ? (UI.hasOperator(rec.receipt_number) ? rec.receipt_number : UI.fmtNum(rec.receipt_number)) : ''}"></div>
-        <div class="field"><label>💰 پارەی هێنراوە (د.ع)</label><input id="m-rec-mny" type="text" inputmode="numeric" value="${rec && Number(rec.collected_money || 0) > 0 ? UI.fmtNum(rec.collected_money) : ''}" placeholder="بەتاڵ = تۆمار نەکراوە"></div>
+        <div class="field"><input id="m-rec-rcp" type="text" inputmode="numeric" placeholder="ژمارەی وەسڵ *" maxlength="10" value="${rec && rec.receipt_number ? (UI.hasOperator(rec.receipt_number) ? rec.receipt_number : UI.fmtNum(rec.receipt_number)) : ''}"></div>
+        <div class="field"><input id="m-rec-mny" type="text" inputmode="numeric" value="${rec && Number(rec.collected_money || 0) > 0 ? UI.fmtNum(rec.collected_money) : ''}" placeholder="💰 پارەی هێنراوە (د.ع)"></div>
 
         <div class="date-range-compact" style="margin-top:10px">
+          <div class="field compact-field"><label>🚚 کاتی دەرچوون *</label><input type="time" id="m-rec-trec" value="${rec ? rec.record_time || '' : UI.nowTime()}"></div>
           <div class="field compact-field"><label>📍 کاتی ناو زۆن</label><input type="time" id="m-rec-tin" value="${rec ? rec.in_zone_time || '' : ''}"></div>
-          <div class="field compact-field"><label>🚏 کاتی دەرێی زۆن</label><input type="time" id="m-rec-tout" value="${rec ? rec.out_zone_time || '' : ''}"></div>
         </div>
         <div class="date-range-compact">
+          <div class="field compact-field"><label>🚏 کاتی دەرێی زۆن</label><input type="time" id="m-rec-tout" value="${rec ? rec.out_zone_time || '' : ''}"></div>
           <div class="field compact-field"><label>🏁 کاتی گەشتنەوە</label><input type="time" id="m-rec-tarr" value="${rec ? rec.arrival_time || '' : ''}"></div>
-          <div class="field compact-field"></div>
         </div>
-        ${supportsWorkTime ? `
-        <div class="field compact-field">
-          <label>⏱️ کاتی کارکردن (ئارەزوومەندانە — بۆ ڕۆژانی داهاتوو)</label>
-          <input type="text" id="m-rec-wtime" placeholder="کاتژمێر:خولەک — بۆ نموونە 8:30" value="${rec ? UI.esc(rec.average_time || '') : ''}">
-          <p class="hint" style="margin:4px 0 0">ئەگەر بۆ ڕۆژی داهاتوو کاتی کارکردن دابنێیت، پێویست ناکات کاتی گەشتنەوە تۆمار بکەیت — لە ستوونی «کاتی کارکردن»ی خشتەکەدا دەردەکەوێت. ئەگەر کاتی گەشتنەوە هەبێت، لە خۆی حیساب دەکرێت (گەشتنەوە − کاتی دەستپێک).</p>
-        </div>` : ''}
       </form>`;
 
-    UI.autocomplete($('#m-rec-drv', body), () => drivers);
-    UI.autocomplete($('#m-rec-dist', body), () => distributors);
-    UI.autocomplete($('#m-rec-dist-2', body), () => distributors);
-    UI.autocomplete($('#m-rec-del', body), () => delegates);
-    UI.autocomplete($('#m-rec-del-2', body), () => delegates);
-    UI.autocomplete($('#m-rec-zn', body), () => zones);
-    UI.autocomplete($('#m-rec-zn-2', body), () => zones);
-
-    Store.loadLists().then(ls => {
-      const vList = Store.visible('vehicles', ls?.vehicles).map(v => ({ label: Store.vehicleLabel(v) })).filter(v => v.label);
-      UI.autocomplete($('#m-rec-veh', body), () => vList);
-    }).catch(() => { });
-
-    setupSecondFieldToggle(body, '#btn-toggle-dist2', '#wrap-dist2', '#m-rec-dist-2');
-    setupSecondFieldToggle(body, '#btn-toggle-del2', '#wrap-del2', '#m-rec-del-2');
-    setupSecondFieldToggle(body, '#btn-toggle-zone2', '#wrap-zone2', '#m-rec-zn-2');
-
-    UI.wireThousands($('#m-rec-wt', body), { allowOperators: true });
-    UI.wireThousands($('#m-rec-pcs', body), { allowOperators: true });
-    UI.wireThousands($('#m-rec-rcp', body), { allowOperators: true });
-    UI.wireThousands($('#m-rec-mny', body), { allowOperators: true });
-
-    $('#m-rec-rcp', body)?.addEventListener('input', (e) => {
-      const raw = e.target.value;
-      if (!UI.hasOperator(raw)) {
-        const latin = UI.toLatinDigits(raw).replace(/[^0-9]/g, '');
-        if (latin.length > 2) {
-          e.target.value = latin.slice(0, 2);
-        }
-      }
+    const driverGroup = createRecNameGroup({
+      title: 'ناوی سایەق *',
+      items: () => drivers,
+      max: 4,
+      initial: splitList(rec?.driver),
+      addTitle: 'زیادکردنی سایەقی تر',
+    });
+    const distribGroup = createRecNameGroup({
+      title: 'ناوی دابەشکار *',
+      items: () => distributors,
+      max: 4,
+      initial: splitList(rec?.distributor),
+      addTitle: 'زیادکردنی دابەشکاری تر',
+    });
+    const delegateGroup = createRecNameGroup({
+      title: 'ناوی مەندوب *',
+      items: () => delegates,
+      max: 4,
+      initial: splitList(rec?.delegate),
+      addTitle: 'زیادکردنی مەندوبی تر',
+    });
+    const zoneGroup = createRecNameGroup({
+      title: 'ناوچە / زۆن *',
+      items: () => zones,
+      max: 4,
+      initial: splitList(rec?.zone),
+      addTitle: 'زیادکردنی زۆنی تر',
     });
 
+    $('#m-grp-driver', body).appendChild(driverGroup.el);
+    $('#m-grp-distributor', body).appendChild(distribGroup.el);
+    $('#m-grp-delegate', body).appendChild(delegateGroup.el);
+    $('#m-grp-zone', body).appendChild(zoneGroup.el);
+
+    if (listsSnap?.vehicles) {
+      const vList = Store.visible('vehicles', listsSnap.vehicles).map(v => ({ label: Store.vehicleLabel(v) })).filter(v => v.label);
+      UI.autocomplete($('#m-rec-veh', body), () => vList);
+    } else {
+      Store.loadLists().then(ls => {
+        const vList = Store.visible('vehicles', ls?.vehicles).map(v => ({ label: Store.vehicleLabel(v) })).filter(v => v.label);
+        UI.autocomplete($('#m-rec-veh', body), () => vList);
+      }).catch(() => { });
+    }
+
+    wireRecExprField($('#m-rec-wt', body));
+    wireRecExprField($('#m-rec-pcs', body));
+    wireRecExprField($('#m-rec-rcp', body), { maxDigits: 2, minVal: 1, maxVal: 99 });
+    wireRecExprField($('#m-rec-mny', body));
+
     const { close } = UI.openModal({
-      title: isEdit ? '✏️ دەستکاریکردنی تۆماری گەیاندن' : '➕ زیادکردنی باری نوێ',
+      title: isEdit ? '✏️ دەستکاریکردنی تۆماری گەیاندن' : '➕ باری نوێ',
       body,
       actions: [
         { label: 'پاشگەزبوونەوە', className: 'btn-ghost', onClick: () => close() },
@@ -831,69 +957,100 @@ const AdminView = (() => {
           className: 'btn-primary',
           onClick: async (backdrop) => {
             const subBtn = backdrop.querySelector('.modal-foot .btn-primary');
-            const val = id => $(id, body).value.trim();
+            const val = id => $(id, body)?.value.trim() || '';
 
-            // پێکەوەنانەوەی دووەمەکان بە «و» — هەمان شێوازی فۆڕمی دەستکاری داتا
-            const joinSecond = (first, second) => second ? `${first} و ${second}` : first;
-            const dist1 = val('#m-rec-dist');
-            const del1 = val('#m-rec-del');
-            const z1 = val('#m-rec-zn');
+            driverGroup.clearInvalid(); distribGroup.clearInvalid();
+            delegateGroup.clearInvalid(); zoneGroup.clearInvalid();
+            ['#m-rec-veh', '#m-rec-trec', '#m-rec-wt', '#m-rec-pcs', '#m-rec-rcp', '#m-rec-mny']
+              .forEach(id => $(id, body)?.classList.remove('invalid'));
 
-            const data = {
-              record_date: val('#m-rec-date') || UI.todayStr(),
-              driver: val('#m-rec-drv'),
-              distributor: joinSecond(dist1, val('#m-rec-dist-2')),
-              delegate: joinSecond(del1, val('#m-rec-del-2')),
-              zone: joinSecond(z1, val('#m-rec-zn-2')),
-              vehicle: val('#m-rec-veh'),
-              cargo_weight: UI.cleanInt(val('#m-rec-wt')),
-              pieces_count: UI.cleanInt(val('#m-rec-pcs')),
-              receipt_number: UI.cleanInt(val('#m-rec-rcp')),
-              record_time: val('#m-rec-trec') || null,
-              in_zone_time: val('#m-rec-tin') || null,
-              out_zone_time: val('#m-rec-tout') || null,
-              arrival_time: val('#m-rec-tarr') || null,
-              collected_money: UI.cleanInt(val('#m-rec-mny')),
-            };
+            const driverVals = driverGroup.getValues();
+            const distribVals = distribGroup.getValues();
+            const delegateVals = delegateGroup.getValues();
+            const zoneVals = zoneGroup.getValues();
 
-            // کاتی کارکردن — کۆگا دەکرێت لە average_time
-            if (supportsWorkTime) {
-              const wtimeRaw = val('#m-rec-wtime');
-              if (wtimeRaw) {
-                if (UI.parseDurationMin(wtimeRaw) === null) {
-                  UI.toast('کاتی کارکردن دەبێت بە شێوەی «کاتژمێر:خولەک» بێت — بۆ نموونە 8:30', 'warning', 4500);
-                  return;
-                }
-                // نرخی دەستی — بۆ ڕۆژانی داهاتوو بێ گەشتنەوە
-                data.average_time = data.arrival_time ? null : wtimeRaw;
+            const recDate = val('#m-rec-date') || UI.todayStr();
+            const vehicle = val('#m-rec-veh');
+            const recTime = val('#m-rec-trec');
+            const weightRaw = recExprValue($('#m-rec-wt', body));
+            const piecesRaw = recExprValue($('#m-rec-pcs', body));
+            const receiptRaw = recExprValue($('#m-rec-rcp', body));
+            const moneyRaw = recExprValue($('#m-rec-mny', body));
+
+            let missing = false;
+            if (!driverVals.length) { driverGroup.markFirstInvalid(); missing = true; }
+            if (!distribVals.length) { distribGroup.markFirstInvalid(); missing = true; }
+            if (!delegateVals.length) { delegateGroup.markFirstInvalid(); missing = true; }
+            if (!zoneVals.length) { zoneGroup.markFirstInvalid(); missing = true; }
+            if (!vehicle) { $('#m-rec-veh', body)?.classList.add('invalid'); missing = true; }
+            if (!recTime) { $('#m-rec-trec', body)?.classList.add('invalid'); missing = true; }
+            if (weightRaw === '' || UI.cleanInt(weightRaw) < 0) { $('#m-rec-wt', body)?.classList.add('invalid'); missing = true; }
+            if (piecesRaw === '' || UI.cleanInt(piecesRaw) < 0) { $('#m-rec-pcs', body)?.classList.add('invalid'); missing = true; }
+            const rcpVal = UI.cleanInt(receiptRaw);
+            if (receiptRaw === '' || rcpVal < 1 || rcpVal > 99) { $('#m-rec-rcp', body)?.classList.add('invalid'); missing = true; }
+
+            if (missing) {
+              if (receiptRaw !== '' && (rcpVal < 1 || rcpVal > 99)) {
+                UI.toast('ژمارەی وەسڵ نابێت لە ٢ ژمارە زیاتر بێت (دەبێت لە نێوان ١ بۆ ٩٩ بێت)', 'warning', 5000);
+              } else {
+                UI.toast('تکایە هەموو خانە سەرەکییەکان پڕ بکەرەوە', 'warning');
               }
-              if (data.arrival_time) {
-                // لە گەشتنەوەوە حیساب دەکرێت: گەشتنەوە − کاتی دەستپێک (یان کاتی دەرچوون)
-                const start = Store.getBaseTime() || data.record_time;
-                data.average_time = UI.durationToHMM(UI.durationMinutes(start, data.arrival_time));
-              }
-            }
-
-            const invalid = [];
-            if (!data.driver) invalid.push('#m-rec-drv');
-            if (!dist1) invalid.push('#m-rec-dist');
-            if (!del1) invalid.push('#m-rec-del');
-            if (!z1) invalid.push('#m-rec-zn');
-            if (!data.vehicle) invalid.push('#m-rec-veh');
-            if (invalid.length) {
-              invalid.forEach(id => $(id, body)?.classList.add('invalid'));
-              UI.toast('تکایە هەموو خانە سەرەکییەکان پڕ بکەرەوە', 'warning');
               return;
             }
-            if (data.collected_money > 99999999) {
+
+            const moneyVal = moneyRaw ? UI.cleanInt(moneyRaw) : 0;
+            if (moneyVal > 99999999) {
               $('#m-rec-mny', body)?.classList.add('invalid');
               UI.toast('بڕی پارەی هێنراوە ناتوانێت لە ٩٩،٩٩٩،٩٩٩ زیاتر بێت', 'warning');
               return;
             }
-            if (data.receipt_number < 1 || data.receipt_number > 99) {
-              $('#m-rec-rcp', body)?.classList.add('invalid');
-              UI.toast('ژمارەی وەسڵ نابێت لە ٢ ژمارە زیاتر بێت (دەبێت لە نێوان ١ بۆ ٩٩ بێت)', 'warning', 5000);
-              return;
+
+            const numericColsAreText = (state.records || []).some(r => typeof r.cargo_weight === 'string');
+            const sendNumeric = raw => (numericColsAreText && UI.hasOperator(raw)) ? raw : UI.cleanInt(raw);
+
+            let finalDriver = driverVals.join(' و ');
+            let finalDistrib = distribVals.join(' و ');
+            const finalDelegate = delegateVals.join(' و ');
+            const finalZone = zoneVals.join(' و ');
+
+            // کاتی زیادکردنی باری نوێ، ئەگەر هەمان شۆفێر پێشتر لەم بەروارە دەرچوونی هەبووبێت، پاشگری «دوو» زیاد دەکرێت
+            if (!isEdit && !/(?:^|\s)(دوو|سێ)$/.test(finalDriver)) {
+              try {
+                const driverBase = driverVals[0];
+                const drvUser = (state.users || []).find(x => UI.norm(x.username) === UI.norm(driverBase));
+                const sameDayRows = (await API.Records.list({ 'record_date': `eq.${recDate}` })) || [];
+                const alreadyHasTrip = sameDayRows.some(r => drvUser
+                  ? UI.recMatchesUser(r, 'driver', drvUser)
+                  : UI.userMatches(r.driver, driverBase));
+                if (alreadyHasTrip) {
+                  finalDriver += ' دوو';
+                  if (!/(?:^|\s)(دوو|سێ)$/.test(finalDistrib)) finalDistrib += ' دوو';
+                }
+              } catch (_) {}
+            }
+
+            const data = {
+              record_date: recDate,
+              driver: finalDriver,
+              distributor: finalDistrib,
+              delegate: finalDelegate,
+              zone: finalZone,
+              vehicle,
+              cargo_weight: sendNumeric(weightRaw),
+              pieces_count: sendNumeric(piecesRaw),
+              receipt_number: sendNumeric(receiptRaw),
+              record_time: recTime || null,
+              in_zone_time: val('#m-rec-tin') || null,
+              out_zone_time: val('#m-rec-tout') || null,
+              arrival_time: val('#m-rec-tarr') || null,
+              collected_money: moneyVal,
+            };
+
+            // کاتی کارکردن — کۆگا دەکرێت لە average_time
+            if (supportsWorkTime && data.arrival_time) {
+              // لە گەشتنەوەوە حیساب دەکرێت: گەشتنەوە − کاتی دەستپێک (یان کاتی دەرچوون)
+              const start = Store.getBaseTime() || data.record_time;
+              data.average_time = UI.durationToHMM(UI.durationMinutes(start, data.arrival_time));
             }
 
             UI.btnLoading(subBtn, true, isEdit ? 'پاشەکەوت دەکرێت...' : 'تۆمار دەکرێت...');
@@ -906,7 +1063,8 @@ const AdminView = (() => {
                 UI.toast('تۆمارەکە بە سەرکەوتوویی زیادکرا ✓', 'success');
               }
               close();
-              await loadData({ silent: true });
+              if (typeof opts?.onSaved === 'function') await opts.onSaved();
+              if (container && container.isConnected) await loadData({ silent: true });
             } catch (err) {
               UI.toast('هەڵە: ' + err.message, 'error', 4200);
             } finally {
@@ -2963,5 +3121,5 @@ const AdminView = (() => {
     if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
   }
 
-  return { render, stop, openExcelExportModal, openVehicleModal };
+  return { render, stop, openExcelExportModal, openVehicleModal, openRecordModal };
 })();

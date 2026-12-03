@@ -250,6 +250,7 @@ const ReportsView = (() => {
     const canTotals = Perms.canView(u0, 'rep_totals');
     const canPrint = Perms.canAct(u0, 'rep_print');
     const canExcel = Perms.canAct(u0, 'rep_excel');
+    const canAddRec = Perms.canAct(u0, 'rep_edit');
     const desktopLayout = Perms.canView(u0, 'rep_desktop_layout');
     el.classList.toggle('rep-desktop', desktopLayout);
     if (!state.initializedDates) {
@@ -276,11 +277,12 @@ const ReportsView = (() => {
           </div>
           ${canExcel ? `<button class="btn btn-ghost btn-sm" id="rep-excel-btn" type="button" title="هەناردەکردنی بەکارهێنەران بۆ ئێکسڵ">📊 بەئێکسڵکردن</button>` : ''}
           ${canPrint ? `<button class="btn btn-ghost btn-sm" id="rep-print" title="پرێنتکردنی داتای فلتەرکراو">🖨️ پرێنتکردن</button>` : ''}
-          ${(canSecondOnly || canOutZone || canArrival) ? `
+          ${(canSecondOnly || canOutZone || canArrival || canAddRec) ? `
           <div class="rep-row1-chips">
             ${canSecondOnly ? `<button class="field-toggle-btn rep-view-btn ${(state.firstOnly || state.secondOnly) ? 'active' : ''}" id="rep-second-only" type="button" title="${cargoModeTitle()}">${cargoModeLabel()}</button>` : ''}
             ${canOutZone ? `<button class="field-toggle-btn rep-view-btn ${state.outZoneOnly ? 'active' : ''}" id="rep-out-zone-only" type="button" title="دەرێی زۆن">🚏</button>` : ''}
             ${canArrival ? `<button class="field-toggle-btn rep-view-btn ${state.arrivalOnly ? 'active' : ''}" id="rep-arrival-only" type="button" title="گەشتنەوە">🏁</button>` : ''}
+            ${canAddRec ? `<button class="btn btn-primary btn-sm" id="rep-add-rec-btn" type="button" title="باری نوێ">➕ باری نوێ</button>` : ''}
           </div>` : ''}
         </div>
         <div class="rep-row2">
@@ -498,6 +500,11 @@ const ReportsView = (() => {
       }
       e.currentTarget.classList.toggle('active', state.arrivalOnly);
       renderResults();
+    });
+    $('#rep-add-rec-btn', el)?.addEventListener('click', () => {
+      if (typeof AdminView !== 'undefined' && AdminView.openRecordModal) {
+        AdminView.openRecordModal(null, { onSaved: () => load({ silent: true }) });
+      }
     });
     // تەنها چیپەکانی مەودای خێرا — ئەوانەی data-quick یان هەیە (نەک دوگمەکانی تری وەک «تەنها باری دووەم»)
     el.querySelectorAll('.chip-btn[data-quick]').forEach(b => b.addEventListener('click', () => {

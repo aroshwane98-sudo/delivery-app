@@ -1067,15 +1067,13 @@ const DriverView = (() => {
         <div id="grp-delegate"></div>
         <div id="grp-zone"></div>
 
+        <div class="field"><input id="f-vehicle" type="text" inputmode="numeric" placeholder="ژمارەی سەیارە *"></div>
         <div class="field-row">
-          <div class="field"><label>ژمارەی سەیارە *</label><input id="f-vehicle" type="text" inputmode="numeric" placeholder="هەڵبژێرە یان بنووسە"></div>
-          <div class="field"><label>کاتی دەرچوون *</label><input id="f-time" type="time" value="${UI.nowTime()}"></div>
+          <div class="field"><input id="f-weight" type="text" inputmode="numeric" placeholder="کێشی بار (کگم) *"></div>
+          <div class="field"><input id="f-pieces" type="text" inputmode="numeric" placeholder="ژمارەی پارچەکان *"></div>
         </div>
-        <div class="field-row">
-          <div class="field"><label>کێشی بار (کگم) *</label><input id="f-weight" type="text" inputmode="numeric" placeholder="3+2-1"></div>
-          <div class="field"><label>ژمارەی پارچەکان *</label><input id="f-pieces" type="text" inputmode="numeric" placeholder="3+2-1"></div>
-        </div>
-        <div class="field"><label>ژمارەی وەسڵ * <span style="font-weight:normal;font-size:12px;color:var(--text-muted)"></span></label><input id="f-receipt" type="text" inputmode="numeric" placeholder="١-٩٩ یان 2+3" maxlength="10"></div>
+        <div class="field"><input id="f-receipt" type="text" inputmode="numeric" placeholder="ژمارەی وەسڵ *" maxlength="10"></div>
+        <div class="field"><label>کاتی دەرچوون *</label><input id="f-time" type="time" value="${UI.nowTime()}"></div>
         <p class="hint"></p>
       </form>`;
 
